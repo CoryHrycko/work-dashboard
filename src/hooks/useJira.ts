@@ -62,6 +62,14 @@ export function useFixVersions(config: AppConfig) {
   });
 }
 
+export function useEcrpQueueTickets(config: AppConfig) {
+  return useQuery<JiraTicket[]>({
+    queryKey: ["jira", "ecrpQueueTickets", config.jira.replatformProjectKey],
+    queryFn: () => jira.fetchEcrpQueueTickets(config),
+    enabled: !!config.jira.apiToken && !!config.jira.replatformProjectKey,
+  });
+}
+
 export function useReplatformBoard(config: AppConfig) {
   return useQuery<JiraBoardItem[]>({
     queryKey: ["jira", "replatformBoard"],
