@@ -15,6 +15,8 @@ interface MyWorkProps {
   errorTickets: string | null;
   errorEcrpTickets: string | null;
   errorPRs: string | null;
+  ecomSprintUrl: string;
+  erSprintUrl: string;
 }
 
 // --- helpers ---
