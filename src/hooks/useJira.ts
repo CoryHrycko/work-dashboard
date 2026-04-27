@@ -70,6 +70,29 @@ export function useEcrpQueueTickets(config: AppConfig) {
   });
 }
 
+export function useMyNowUnblocked(config: AppConfig) {
+  const projectKeys = [
+    config.jira.ecomProjectKey,
+    config.jira.erProjectKey,
+    config.jira.replatformProjectKey,
+  ].filter(Boolean);
+  return useQuery<JiraTicket[]>({
+    queryKey: ["jira", "myNowUnblocked", projectKeys.join(","), config.jira.email],
+    queryFn: () => jira.fetchNowUnblocked(config, projectKeys, [config.jira.email]),
+    enabled: !!config.jira.apiToken && projectKeys.length > 0,
+  });
+}
+
+export function useTeamNowUnblocked(config: AppConfig) {
+  const projectKeys = [config.jira.ecomProjectKey, config.jira.erProjectKey].filter(Boolean);
+  const teamMembers = ["Ezra Highsmith", "Alexia Acevedo", "Mark Priestap", "Ryan Haig"];
+  return useQuery<JiraTicket[]>({
+    queryKey: ["jira", "teamNowUnblocked", projectKeys.join(",")],
+    queryFn: () => jira.fetchNowUnblocked(config, projectKeys, teamMembers),
+    enabled: !!config.jira.apiToken && projectKeys.length > 0,
+  });
+}
+
 export function useReplatformBoard(config: AppConfig) {
   return useQuery<JiraBoardItem[]>({
     queryKey: ["jira", "replatformBoard"],

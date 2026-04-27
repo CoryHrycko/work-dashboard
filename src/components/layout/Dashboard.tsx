@@ -12,6 +12,8 @@ import {
   useEcrpQueueTickets,
   useTicketsByKeys,
   useVersionDependencies,
+  useMyNowUnblocked,
+  useTeamNowUnblocked,
 } from "../../hooks/useJira";
 import { useMyPullRequests, useTeamPullRequests, useBranchVersions } from "../../hooks/useGithub";
 import { useChannelMessages, useSituationsToMonitor, useWaitingOnYou } from "../../hooks/useSlack";
@@ -45,6 +47,8 @@ export default function Dashboard() {
   const myTickets = useMyTickets(config);
   const ecrpQueueTickets = useEcrpQueueTickets(config);
   const myPRs = useMyPullRequests(config);
+  const myNowUnblocked = useMyNowUnblocked(config);
+  const teamNowUnblocked = useTeamNowUnblocked(config);
   const todayEvents = useTodayEvents(config);
   const nextDayEvents = useNextBusinessDayEvents(config);
 
@@ -198,9 +202,11 @@ export default function Dashboard() {
                     tickets={myTickets.data ?? []}
                     ecrpTickets={ecrpQueueTickets.data ?? []}
                     pullRequests={myPRs.data ?? []}
+                    nowUnblocked={myNowUnblocked.data ?? []}
                     loadingTickets={myTickets.isLoading}
                     loadingEcrpTickets={ecrpQueueTickets.isLoading}
                     loadingPRs={myPRs.isLoading}
+                    loadingNowUnblocked={myNowUnblocked.isLoading}
                     errorTickets={errorMsg(myTickets.error)}
                     errorEcrpTickets={errorMsg(ecrpQueueTickets.error)}
                     errorPRs={errorMsg(myPRs.error)}
@@ -238,10 +244,12 @@ export default function Dashboard() {
                     bugs={teamBugs.data ?? []}
                     waitingOnYou={waitingOnYou.data ?? []}
                     situationsToMonitor={situationsToMonitor.data ?? []}
+                    nowUnblocked={teamNowUnblocked.data ?? []}
                     loadingPRs={teamPRs.isLoading}
                     loadingBugs={teamBugs.isLoading}
                     loadingSlack={waitingOnYou.isLoading}
                     loadingSituations={situationsToMonitor.isLoading}
+                    loadingNowUnblocked={teamNowUnblocked.isLoading}
                     errorPRs={errorMsg(teamPRs.error)}
                     errorBugs={errorMsg(teamBugs.error)}
                     errorSlack={errorMsg(waitingOnYou.error)}

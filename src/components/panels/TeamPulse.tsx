@@ -11,10 +11,12 @@ interface TeamPulseProps {
   bugs: JiraTicket[];
   waitingOnYou: SlackMessage[];
   situationsToMonitor: SlackMessage[];
+  nowUnblocked: JiraTicket[];
   loadingPRs: boolean;
   loadingBugs: boolean;
   loadingSlack: boolean;
   loadingSituations: boolean;
+  loadingNowUnblocked: boolean;
   errorPRs: string | null;
   errorBugs: string | null;
   errorSlack: string | null;
@@ -50,10 +52,13 @@ function statusBadge(status: string): string {
 
 // --- sub-sections ---
 
-function SectionHeader({ label }: { label: string }) {
+function SectionHeader({ label, loading }: { label: string; loading?: boolean }) {
   return (
-    <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2 mt-4 first:mt-0">
+    <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2 mt-4 first:mt-0 flex items-center gap-2">
       {label}
+      {loading && (
+        <span className="inline-block w-3 h-3 rounded-full border-2 border-gray-600 border-t-gray-400 animate-spin" />
+      )}
     </h3>
   );
 }
@@ -182,16 +187,18 @@ export default function TeamPulse({
   bugs,
   waitingOnYou,
   situationsToMonitor,
+  nowUnblocked,
   loadingPRs,
   loadingBugs,
   loadingSlack,
   loadingSituations,
+  loadingNowUnblocked,
   errorPRs,
   errorBugs,
   errorSlack,
   errorSituations,
 }: TeamPulseProps) {
-  const isLoading = loadingPRs || loadingBugs || loadingSlack || loadingSituations;
+  const isLoading = loadingPRs || loadingBugs || loadingSlack || loadingSituations || loadingNowUnblocked;
   const combinedError = [errorPRs, errorBugs, errorSlack, errorSituations]
     .filter(Boolean)
     .join("; ");
@@ -247,6 +254,38 @@ export default function TeamPulse({
       )}
       {situationsToMonitor.map((msg) => (
         <SlackRow key={`${msg.channel}:${msg.ts}`} message={msg} showReplyCount />
+      ))}
+
+      {/* Now Unblocked */}
+      <SectionHeader label="Now Unblocked" loading={loadingNowUnblocked} />
+      {nowUnblocked.length === 0 && !loadingNowUnblocked && (
+        <p className="text-xs text-gray-400 italic">No unblocked tickets</p>
+      )}
+      {nowUnblocked.map((ticket) => (
+        <a
+          key={ticket.key}
+          href={ticket.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex items-center gap-2 py-1.5 px-2 -mx-2 rounded hover:bg-gray-800 transition-colors"
+        >
+          <span className="text-xs font-mono text-amber-400 shrink-0">
+            {ticket.key}
+          </span>
+          <span className="text-sm text-gray-200 truncate flex-1">
+            {ticket.summary}
+          </span>
+          {ticket.assignee && (
+            <span className="text-[11px] text-gray-400 shrink-0">
+              {ticket.assignee}
+            </span>
+          )}
+          <span
+            className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium shrink-0 ${statusBadge(ticket.status)}`}
+          >
+            {ticket.status}
+          </span>
+        </a>
       ))}
     </PanelCard>
   );

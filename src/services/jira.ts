@@ -519,6 +519,54 @@ export async function fetchEcrpQueueTickets(
 }
 
 /**
+ * Tickets that appear blocked (status "Blocked" or "On Hold") but whose ALL
+ * "is blocked by" linked issues are actually Done — i.e. they can now be worked on.
+ */
+export async function fetchNowUnblocked(
+  config: AppConfig,
+  projectKeys: string[],
+  assignees: string[]
+): Promise<JiraTicket[]> {
+  try {
+    if (projectKeys.length === 0 || assignees.length === 0) return [];
+
+    const projectList = projectKeys.map((k) => `"${k}"`).join(", ");
+    const assigneeList = assignees.map((a) => `"${a}"`).join(", ");
+    const jql =
+      `project IN (${projectList}) AND assignee IN (${assigneeList})` +
+      ` AND status IN ("Blocked", "On Hold") ORDER BY updated DESC`;
+
+    const rawIssues = await searchIssuesRaw(
+      config.jira,
+      jql,
+      [...ISSUE_FIELDS, "issuelinks"],
+      100
+    );
+
+    const base = baseUrl(config.jira);
+
+    return rawIssues
+      .filter((raw: any) => {
+        const links: any[] = raw.fields?.issuelinks ?? [];
+        const blockedByLinks = links.filter(
+          (link) =>
+            link.type?.inward?.toLowerCase() === "is blocked by" &&
+            link.inwardIssue
+        );
+        if (blockedByLinks.length === 0) return false;
+        return blockedByLinks.every(
+          (link) =>
+            link.inwardIssue.fields?.status?.statusCategory?.key === "done"
+        );
+      })
+      .map((raw: any) => mapIssue(raw, base));
+  } catch (err) {
+    console.error("fetchNowUnblocked failed:", err);
+    return [];
+  }
+}
+
+/**
  * All non-Done issues from the replatform project.
  */
 export async function fetchReplatformBoard(

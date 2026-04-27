@@ -7,9 +7,11 @@ interface MyWorkProps {
   tickets: JiraTicket[];
   ecrpTickets: JiraTicket[];
   pullRequests: PullRequest[];
+  nowUnblocked: JiraTicket[];
   loadingTickets: boolean;
   loadingEcrpTickets: boolean;
   loadingPRs: boolean;
+  loadingNowUnblocked: boolean;
   errorTickets: string | null;
   errorEcrpTickets: string | null;
   errorPRs: string | null;
@@ -281,14 +283,16 @@ export default function MyWork({
   tickets,
   ecrpTickets,
   pullRequests,
+  nowUnblocked,
   loadingTickets,
   loadingEcrpTickets,
   loadingPRs,
+  loadingNowUnblocked,
   errorTickets,
   errorEcrpTickets,
   errorPRs,
 }: MyWorkProps) {
-  const isLoading = loadingTickets || loadingEcrpTickets || loadingPRs;
+  const isLoading = loadingTickets || loadingEcrpTickets || loadingPRs || loadingNowUnblocked;
   const combinedError = [errorTickets, errorEcrpTickets, errorPRs].filter(Boolean).join("; ");
 
   const allTickets = useMemo(() => [...tickets, ...ecrpTickets], [tickets, ecrpTickets]);
@@ -333,6 +337,15 @@ export default function MyWork({
       )}
       {pullRequests.map((pr) => (
         <PRRow key={pr.id} pr={pr} />
+      ))}
+
+      {/* Now Unblocked */}
+      <SectionHeader label="Now Unblocked" loading={loadingNowUnblocked} />
+      {nowUnblocked.length === 0 && !loadingNowUnblocked && (
+        <p className="text-xs text-gray-400 italic">No unblocked tickets</p>
+      )}
+      {nowUnblocked.map((t) => (
+        <TicketRow key={t.key} ticket={t} />
       ))}
 
       {/* Todos */}
