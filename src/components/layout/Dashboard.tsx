@@ -255,38 +255,22 @@ export default function Dashboard() {
 
           {/* Right column */}
           <Panel defaultSize={50} minSize={25}>
-            <PanelGroup orientation="vertical" className="h-full">
-              <Panel defaultSize={50} minSize={20} className="min-h-0">
-                <div className="h-full pb-2 pl-2">
-                  <TeamPulse
-                    reviewPRs={filteredTeamPRs}
-                    bugs={teamBugs.data ?? []}
-                    waitingOnYou={waitingOnYou.data ?? []}
-                    situationsToMonitor={situationsToMonitor.data ?? []}
-                    loadingPRs={teamPRs.isLoading}
-                    loadingBugs={teamBugs.isLoading}
-                    loadingSlack={waitingOnYou.isLoading}
-                    loadingSituations={situationsToMonitor.isLoading}
-                    errorPRs={errorMsg(teamPRs.error)}
-                    errorBugs={errorMsg(teamBugs.error)}
-                    errorSlack={errorMsg(waitingOnYou.error)}
-                    errorSituations={errorMsg(situationsToMonitor.error)}
-                  />
-                </div>
-              </Panel>
-              <PanelResizeHandle className="h-1.5 flex items-center justify-center group pl-2">
-                <div className="w-8 h-0.5 rounded-full bg-gray-700 group-hover:bg-gray-500 group-data-[resize-handle-active]:bg-blue-500 transition-colors" />
-              </PanelResizeHandle>
-              <Panel defaultSize={50} minSize={20} className="min-h-0">
-                <div className="h-full pt-2 pl-2">
-                  <ReplatformMonitor
-                    boardItems={replatformBoard.data ?? []}
-                    loadingBoard={replatformBoard.isLoading}
-                    errorBoard={errorMsg(replatformBoard.error)}
-                  />
-                </div>
-              </Panel>
-            </PanelGroup>
+            <div className="h-full pl-2">
+              <TeamPulse
+                reviewPRs={filteredTeamPRs}
+                bugs={teamBugs.data ?? []}
+                waitingOnYou={waitingOnYou.data ?? []}
+                situationsToMonitor={situationsToMonitor.data ?? []}
+                loadingPRs={teamPRs.isLoading}
+                loadingBugs={teamBugs.isLoading}
+                loadingSlack={waitingOnYou.isLoading}
+                loadingSituations={situationsToMonitor.isLoading}
+                errorPRs={errorMsg(teamPRs.error)}
+                errorBugs={errorMsg(teamBugs.error)}
+                errorSlack={errorMsg(waitingOnYou.error)}
+                errorSituations={errorMsg(situationsToMonitor.error)}
+              />
+            </div>
           </Panel>
 
         </PanelGroup>
