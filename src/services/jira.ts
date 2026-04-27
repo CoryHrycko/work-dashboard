@@ -498,6 +498,27 @@ export async function fetchFixVersions(
 }
 
 /**
+ * ECRP Kanban tickets assigned to the current user in "To Do" or
+ * "Selected for Development" — shown in My Work > My Tickets.
+ */
+export async function fetchEcrpQueueTickets(
+  config: AppConfig
+): Promise<JiraTicket[]> {
+  try {
+    const key = config.jira.replatformProjectKey;
+    if (!key) return [];
+    const assignee = config.jira.email ? `"${config.jira.email}"` : "currentUser()";
+    const jql =
+      `project = "${key}" AND status IN ("To Do", "Selected for Development")` +
+      ` AND assignee = ${assignee} ORDER BY rank ASC`;
+    return await searchIssues(config.jira, jql, ISSUE_FIELDS, 50);
+  } catch (err) {
+    console.error("fetchEcrpQueueTickets failed:", err);
+    return [];
+  }
+}
+
+/**
  * All non-Done issues from the replatform project.
  */
 export async function fetchReplatformBoard(
