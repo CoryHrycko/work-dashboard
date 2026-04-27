@@ -210,6 +210,8 @@ export default function Dashboard() {
                     errorTickets={errorMsg(myTickets.error)}
                     errorEcrpTickets={errorMsg(ecrpQueueTickets.error)}
                     errorPRs={errorMsg(myPRs.error)}
+                    ecomSprintUrl={config.jira.ecomProjectKey ? `${config.jira.baseUrl.replace(/\/+$/, "")}/jira/software/projects/${config.jira.ecomProjectKey}/boards` : ""}
+                    erSprintUrl={config.jira.erProjectKey ? `${config.jira.baseUrl.replace(/\/+$/, "")}/jira/software/projects/${config.jira.erProjectKey}/boards` : ""}
                   />
                 </div>
               </Panel>
