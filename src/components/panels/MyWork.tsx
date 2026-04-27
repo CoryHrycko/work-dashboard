@@ -293,6 +293,8 @@ export default function MyWork({
   errorTickets,
   errorEcrpTickets,
   errorPRs,
+  ecomSprintUrl,
+  erSprintUrl,
 }: MyWorkProps) {
   const isLoading = loadingTickets || loadingEcrpTickets || loadingPRs || loadingNowUnblocked;
   const combinedError = [errorTickets, errorEcrpTickets, errorPRs].filter(Boolean).join("; ");
