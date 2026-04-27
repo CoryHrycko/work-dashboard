@@ -196,10 +196,13 @@ export default function Dashboard() {
                 <div className="h-full pb-2 pr-2">
                   <MyWork
                     tickets={myTickets.data ?? []}
+                    ecrpTickets={ecrpQueueTickets.data ?? []}
                     pullRequests={myPRs.data ?? []}
                     loadingTickets={myTickets.isLoading}
+                    loadingEcrpTickets={ecrpQueueTickets.isLoading}
                     loadingPRs={myPRs.isLoading}
                     errorTickets={errorMsg(myTickets.error)}
+                    errorEcrpTickets={errorMsg(ecrpQueueTickets.error)}
                     errorPRs={errorMsg(myPRs.error)}
                   />
                 </div>
