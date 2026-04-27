@@ -25,7 +25,6 @@ import MyWork from "../panels/MyWork";
 import MyMeetings from "../panels/MyMeetings";
 import TeamPulse from "../panels/TeamPulse";
 import DeploymentTracker from "../panels/DeploymentTracker";
-import ReplatformMonitor from "../panels/ReplatformMonitor";
 import AnnouncementModal from "../panels/AnnouncementModal";
 
 function errorMsg(error: unknown): string | null {
