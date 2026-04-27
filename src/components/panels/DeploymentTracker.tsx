@@ -1,8 +1,9 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import type {
   JiraFixVersion,
   DeploymentEvent,
   SlackMessage,
+  DeploymentDependency,
 } from "../../types";
 import PanelCard from "../common/PanelCard";
 
@@ -22,6 +23,13 @@ interface DeploymentTrackerProps {
   loadingBranchVersions: boolean;
   errorVersions: string | null;
   errorSlack: string | null;
+  dependencies: DeploymentDependency[];
+  loadingDependencies: boolean;
+  deploymentTime: string;
+  onTimeChange: (time: string) => void;
+  rcDeployment?: DeploymentEvent | null;
+  showAnnouncementButton?: boolean;
+  onOpenAnnouncement?: () => void;
 }
 
 // --- helpers ---
@@ -135,25 +143,74 @@ function PipelineVisualization({
   );
 }
 
-function NextDeployment({ deployment }: { deployment: DeploymentEvent }) {
+const readinessColors: Record<string, string> = {
+  ready: "bg-green-500/20 text-green-400 border-green-500/30",
+  "in-progress": "bg-amber-500/20 text-amber-400 border-amber-500/30",
+  "not-started": "bg-red-500/20 text-red-400 border-red-500/30",
+};
+
+const readinessLabel: Record<string, string> = {
+  ready: "Ready",
+  "in-progress": "In Progress",
+  "not-started": "Blocked",
+};
+
+const JiraLinkIcon = () => (
+  <svg viewBox="0 0 20 20" fill="currentColor" className="w-3 h-3 shrink-0">
+    <path fillRule="evenodd" d="M4.25 5.5a.75.75 0 0 0-.75.75v8.5c0 .414.336.75.75.75h8.5a.75.75 0 0 0 .75-.75v-4a.75.75 0 0 1 1.5 0v4A2.25 2.25 0 0 1 12.75 17h-8.5A2.25 2.25 0 0 1 2 14.75v-8.5A2.25 2.25 0 0 1 4.25 4h5a.75.75 0 0 1 0 1.5h-5Zm6.75-3a.75.75 0 0 1 .75-.75h4.5a.75.75 0 0 1 .75.75v4.5a.75.75 0 0 1-1.5 0V3.56L10.03 9.53a.75.75 0 0 1-1.06-1.06l5.97-5.97H11a.75.75 0 0 1-.75-.75Z" clipRule="evenodd" />
+  </svg>
+);
+
+function NextDeployment({
+  deployment,
+  dependencies,
+  loadingDependencies,
+  deploymentTime,
+  onTimeChange,
+  showAnnouncementButton,
+  onOpenAnnouncement,
+}: {
+  deployment: DeploymentEvent;
+  dependencies: DeploymentDependency[];
+  loadingDependencies: boolean;
+  deploymentTime: string;
+  onTimeChange: (t: string) => void;
+  showAnnouncementButton?: boolean;
+  onOpenAnnouncement?: () => void;
+}) {
+  const [editingTime, setEditingTime] = useState(false);
+  const [timeInput, setTimeInput] = useState(deploymentTime);
+
+  const formattedTime = (() => {
+    const [h, m] = deploymentTime.split(":").map(Number);
+    if (isNaN(h) || isNaN(m)) return deploymentTime;
+    const date = new Date(2000, 0, 1, h, m);
+    return date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true }) + " ET";
+  })();
+
+  const handleTimeSave = () => {
+    onTimeChange(timeInput);
+    setEditingTime(false);
+  };
+
   return (
     <div className="rounded-lg border border-blue-500/30 bg-blue-500/5 p-3">
+      {/* Header */}
       <div className="flex items-center justify-between mb-2">
         <span className="text-xs font-semibold text-blue-400 uppercase">
           Next Deployment
         </span>
         <div className="flex items-center gap-2">
           {deployment.url && (
-            <a
-              href={deployment.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-0.5 text-[10px] text-blue-400 hover:text-blue-300 transition-colors"
-            >
-              View in Jira
-              <svg viewBox="0 0 20 20" fill="currentColor" className="w-3 h-3 shrink-0">
-                <path fillRule="evenodd" d="M4.25 5.5a.75.75 0 0 0-.75.75v8.5c0 .414.336.75.75.75h8.5a.75.75 0 0 0 .75-.75v-4a.75.75 0 0 1 1.5 0v4A2.25 2.25 0 0 1 12.75 17h-8.5A2.25 2.25 0 0 1 2 14.75v-8.5A2.25 2.25 0 0 1 4.25 4h5a.75.75 0 0 1 0 1.5h-5Zm6.75-3a.75.75 0 0 1 .75-.75h4.5a.75.75 0 0 1 .75.75v4.5a.75.75 0 0 1-1.5 0V3.56L10.03 9.53a.75.75 0 0 1-1.06-1.06l5.97-5.97H11a.75.75 0 0 1-.75-.75Z" clipRule="evenodd" />
-              </svg>
+            <a href={deployment.url} target="_blank" rel="noopener noreferrer"
+              className="flex items-center gap-0.5 text-[10px] text-blue-400 hover:text-blue-300 transition-colors">
+              eCom <JiraLinkIcon />
+            </a>
+          )}
+          {deployment.erUrl && (
+            <a href={deployment.erUrl} target="_blank" rel="noopener noreferrer"
+              className="flex items-center gap-0.5 text-[10px] text-blue-400 hover:text-blue-300 transition-colors">
+              ER <JiraLinkIcon />
             </a>
           )}
           <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${envStatusColors[deployment.status]} text-white`}>
@@ -161,20 +218,24 @@ function NextDeployment({ deployment }: { deployment: DeploymentEvent }) {
           </span>
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
+
+      {/* Version + schedule grid */}
+      <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm mb-2">
         <div>
-          <span className="text-[11px] text-gray-400">Version</span>
+          <span className="text-[11px] text-gray-400">eCom Version</span>
           <p className="text-gray-200 font-mono text-xs">{deployment.ecomVersion}</p>
         </div>
+        {deployment.erVersion && (
+          <div>
+            <span className="text-[11px] text-gray-400">ER Version</span>
+            <p className="text-gray-200 font-mono text-xs">{deployment.erVersion}</p>
+          </div>
+        )}
         <div>
-          <span className="text-[11px] text-gray-400">Will be deployed to</span>
-          <p className="text-gray-200 capitalize text-xs">{deployment.targetEnvironment}</p>
-        </div>
-        <div className="col-span-2">
-          <span className="text-[11px] text-gray-400">Scheduled</span>
+          <span className="text-[11px] text-gray-400">Date</span>
           <p className="text-gray-200 text-xs">
             {deployment.scheduledDate
-              ? new Date(deployment.scheduledDate).toLocaleDateString()
+              ? new Date(deployment.scheduledDate + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
               : "TBD"}
             {deployment.scheduledDate && (
               <span className="text-[10px] text-gray-400 ml-1">
@@ -183,11 +244,118 @@ function NextDeployment({ deployment }: { deployment: DeploymentEvent }) {
             )}
           </p>
         </div>
+        <div>
+          <span className="text-[11px] text-gray-400">Deployment Time</span>
+          {editingTime ? (
+            <div className="flex items-center gap-1 mt-0.5">
+              <input
+                type="time"
+                value={timeInput}
+                onChange={(e) => setTimeInput(e.target.value)}
+                className="bg-gray-800 border border-blue-500 rounded px-1.5 py-0.5 text-xs text-gray-200 focus:outline-none w-24"
+                onKeyDown={(e) => { if (e.key === "Enter") handleTimeSave(); if (e.key === "Escape") setEditingTime(false); }}
+                autoFocus
+              />
+              <button onClick={handleTimeSave} className="text-[10px] text-blue-400 hover:text-blue-300">Save</button>
+            </div>
+          ) : (
+            <button
+              onClick={() => { setTimeInput(deploymentTime); setEditingTime(true); }}
+              className="flex items-center gap-1 text-gray-200 text-xs hover:text-blue-300 transition-colors group"
+            >
+              {formattedTime}
+              <span className="text-[10px] text-gray-500 group-hover:text-blue-400">✎</span>
+            </button>
+          )}
+        </div>
       </div>
+
+      {/* Depends on */}
+      {(loadingDependencies || dependencies.length > 0) && (
+        <div className="mt-2 pt-2 border-t border-blue-500/20">
+          <p className="text-[11px] text-gray-400 font-medium mb-1.5">Depends on</p>
+          {loadingDependencies && (
+            <p className="text-[11px] text-gray-500 italic">Loading…</p>
+          )}
+          {dependencies.map((dep) => (
+            <div key={dep.versionName} className="flex items-center justify-between gap-2 py-0.5">
+              <span className="text-xs text-gray-300 truncate">{dep.versionName}</span>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {dep.totalIssues > 0 && (
+                  <span className="text-[10px] text-gray-400">
+                    {dep.openIssues}/{dep.totalIssues} open
+                  </span>
+                )}
+                <span className={`text-[10px] px-1.5 py-0.5 rounded border font-medium ${readinessColors[dep.readiness]}`}>
+                  {readinessLabel[dep.readiness]}
+                </span>
+              </div>
+            </div>
+          ))}
+          {!loadingDependencies && dependencies.length === 0 && (
+            <p className="text-[11px] text-gray-500 italic">No blocking dependencies found</p>
+          )}
+        </div>
+      )}
+
+      {showAnnouncementButton && (
+        <div className="mt-2 pt-2 border-t border-blue-500/20">
+          <button
+            onClick={onOpenAnnouncement}
+            className="w-full py-1.5 px-3 rounded-lg text-xs font-semibold bg-amber-500/15 hover:bg-amber-500/25 text-amber-400 border border-amber-500/30 transition-colors"
+          >
+            📢 Post 48-Hour Announcement
+          </button>
+        </div>
+      )}
     </div>
   );
 }
 
+
+function ReleaseCandidateCard({ deployment }: { deployment: DeploymentEvent }) {
+  const isDeployed = deployment.status === "deployed";
+
+  return (
+    <div className={`rounded-lg border p-3 ${isDeployed ? "border-green-500/30 bg-green-500/5" : "border-amber-500/30 bg-amber-500/5"}`}>
+      <div className="flex items-center justify-between mb-2">
+        <span className={`text-xs font-semibold uppercase ${isDeployed ? "text-green-400" : "text-amber-400"}`}>
+          Release Candidate (Staging)
+        </span>
+        <div className="flex items-center gap-2">
+          {deployment.url && (
+            <a href={deployment.url} target="_blank" rel="noopener noreferrer"
+              className={`flex items-center gap-0.5 text-[10px] transition-colors ${isDeployed ? "text-green-400 hover:text-green-300" : "text-amber-400 hover:text-amber-300"}`}>
+              eCom <JiraLinkIcon />
+            </a>
+          )}
+          {deployment.erUrl && (
+            <a href={deployment.erUrl} target="_blank" rel="noopener noreferrer"
+              className={`flex items-center gap-0.5 text-[10px] transition-colors ${isDeployed ? "text-green-400 hover:text-green-300" : "text-amber-400 hover:text-amber-300"}`}>
+              ER <JiraLinkIcon />
+            </a>
+          )}
+          <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium text-white ${envStatusColors[deployment.status]}`}>
+            {isDeployed ? "on staging" : deployment.status}
+          </span>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
+        <div>
+          <span className="text-[11px] text-gray-400">eCom Version</span>
+          <p className="text-gray-200 font-mono text-xs">{deployment.ecomVersion}</p>
+        </div>
+        {deployment.erVersion && (
+          <div>
+            <span className="text-[11px] text-gray-400">ER Version</span>
+            <p className="text-gray-200 font-mono text-xs">{deployment.erVersion}</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 
 function SlackRow({ message }: { message: SlackMessage }) {
   return (
@@ -219,6 +387,13 @@ export default function DeploymentTracker({
   loadingBranchVersions,
   errorVersions,
   errorSlack,
+  dependencies,
+  loadingDependencies,
+  deploymentTime,
+  onTimeChange,
+  rcDeployment,
+  showAnnouncementButton,
+  onOpenAnnouncement,
 }: DeploymentTrackerProps) {
   const isLoading = loadingVersions || loadingSlack || loadingBranchVersions;
   const combinedError = [errorVersions, errorSlack].filter(Boolean).join("; ");
@@ -267,11 +442,27 @@ export default function DeploymentTracker({
       <SectionHeader label="Pipeline" />
       <PipelineVisualization deployments={deployments} branchVersions={branchVersions} />
 
+      {/* Release Candidate */}
+      {rcDeployment && (
+        <>
+          <div className="mt-3" />
+          <ReleaseCandidateCard deployment={rcDeployment} />
+        </>
+      )}
+
       {/* Next Deployment */}
       {nextDeployment && (
         <>
           <div className="mt-3" />
-          <NextDeployment deployment={nextDeployment} />
+          <NextDeployment
+            deployment={nextDeployment}
+            dependencies={dependencies}
+            loadingDependencies={loadingDependencies}
+            deploymentTime={deploymentTime}
+            onTimeChange={onTimeChange}
+            showAnnouncementButton={showAnnouncementButton}
+            onOpenAnnouncement={onOpenAnnouncement}
+          />
         </>
       )}
 

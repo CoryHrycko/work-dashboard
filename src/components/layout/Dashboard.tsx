@@ -10,10 +10,12 @@ import {
   useFixVersions,
   useReplatformBoard,
   useTicketsByKeys,
+  useVersionDependencies,
 } from "../../hooks/useJira";
 import { useMyPullRequests, useTeamPullRequests, useBranchVersions } from "../../hooks/useGithub";
 import { useChannelMessages, useSituationsToMonitor, useWaitingOnYou } from "../../hooks/useSlack";
 import { useTodayEvents, useNextBusinessDayEvents } from "../../hooks/useOutlook";
+import { useDeploymentSettings, toDeploymentDate } from "../../hooks/useDeploymentSettings";
 
 import { useNextAction } from "../../hooks/useNextAction";
 import Header from "./Header";
@@ -23,6 +25,7 @@ import MyMeetings from "../panels/MyMeetings";
 import TeamPulse from "../panels/TeamPulse";
 import DeploymentTracker from "../panels/DeploymentTracker";
 import ReplatformMonitor from "../panels/ReplatformMonitor";
+import AnnouncementModal from "../panels/AnnouncementModal";
 
 function errorMsg(error: unknown): string | null {
   if (!error) return null;
@@ -121,6 +124,47 @@ export default function Dashboard() {
     [fixVersions.data, config.jira.baseUrl],
   );
 
+  const nextDeployment = useMemo(
+    () => deploymentEvents.find((d) => d.status !== "deployed") ?? null,
+    [deploymentEvents],
+  );
+
+  const rcEvent = useMemo(() => {
+    if (!nextDeployment) return null;
+    const bv = branchVersions.data;
+    const semver = nextDeployment.version;
+    const stagingHasIt = bv?.staging === semver;
+    const stagingStatus: DeploymentEvent["status"] = stagingHasIt ? "deployed" : "planning";
+    return {
+      ...nextDeployment,
+      targetEnvironment: "staging" as const,
+      status: stagingStatus,
+      checklist: defaultRCChecklist(),
+    };
+  }, [nextDeployment, branchVersions.data]);
+
+  // Per-version deployment settings (time, scope, QA owner, announced flag)
+  const deploymentSettings = useDeploymentSettings(nextDeployment?.ecomVersion ?? "");
+
+  // Version dependencies (blocked-by issue links across versions)
+  const versionDeps = useVersionDependencies(
+    config,
+    nextDeployment?.ecomVersion ?? "",
+    config.jira.ecomProjectKey
+  );
+
+  // 48-hour announcement button visibility
+  const showAnnouncementButton = useMemo(() => {
+    if (!nextDeployment?.scheduledDate) return false;
+    if (!deploymentSettings.loaded || deploymentSettings.settings.announced) return false;
+    const deployDate = toDeploymentDate(nextDeployment.scheduledDate, deploymentSettings.settings.time);
+    if (!deployDate) return false;
+    const diff = deployDate.getTime() - Date.now();
+    return diff > 0 && diff <= 48 * 60 * 60 * 1000;
+  }, [nextDeployment, deploymentSettings]);
+
+  const [announcementModalOpen, setAnnouncementModalOpen] = useState(false);
+
   return (
     <div className="flex flex-col h-screen bg-gray-950">
       <Header
@@ -130,6 +174,15 @@ export default function Dashboard() {
       />
 
       <FocusBar action={nextAction} onDismissMeeting={dismissMeeting} />
+
+      {announcementModalOpen && nextDeployment && (
+        <AnnouncementModal
+          deployment={nextDeployment}
+          settings={deploymentSettings.settings}
+          onUpdateSettings={deploymentSettings.updateSettings}
+          onClose={() => setAnnouncementModalOpen(false)}
+        />
+      )}
 
       {/* Resizable 2×2 layout */}
       <main className="flex-1 min-h-0 px-4 pb-4 pt-4 overflow-hidden">
@@ -178,6 +231,13 @@ export default function Dashboard() {
                     loadingBranchVersions={branchVersions.isLoading}
                     errorVersions={errorMsg(fixVersions.error)}
                     errorSlack={errorMsg(deploySlack.error)}
+                    dependencies={versionDeps.data ?? []}
+                    loadingDependencies={versionDeps.isLoading}
+                    deploymentTime={deploymentSettings.settings.time}
+                    onTimeChange={(t) => deploymentSettings.updateSettings({ time: t })}
+                    rcDeployment={rcEvent}
+                    showAnnouncementButton={showAnnouncementButton}
+                    onOpenAnnouncement={() => setAnnouncementModalOpen(true)}
                   />
                 </div>
               </Panel>
@@ -232,8 +292,8 @@ export default function Dashboard() {
 }
 
 /**
- * Build DeploymentEvent entries from "eCom WWW" fix versions only,
- * sorted by scheduled release date ascending (undated at the end).
+ * Build DeploymentEvent entries by pairing "eCom WWW" versions with matching
+ * "eCom ER" versions (matched by semver). Sorted by release date ascending.
  */
 function deriveDeploymentEvents(
   versions: JiraFixVersion[],
@@ -241,22 +301,30 @@ function deriveDeploymentEvents(
 ): DeploymentEvent[] {
   const base = jiraBaseUrl.replace(/\/+$/, "");
 
-  const wwwVersions = versions.filter(
-    (v) => !v.released && v.name.startsWith("eCom WWW"),
-  );
+  const ecomVersions = versions.filter((v) => !v.released && v.name.startsWith("eCom WWW") && !v.name.startsWith("eCom ER"));
+  const erVersions = versions.filter((v) => !v.released && (v.name.startsWith("eCom ER") || v.projectKey === "ER"));
 
-  const events: DeploymentEvent[] = wwwVersions.map((v) => {
+  // Build semver → ER version map for pairing
+  const erBySemver = new Map<string, JiraFixVersion>();
+  for (const v of erVersions) {
+    const semver = v.name.match(/(\d+\.\d+\.\d+)/)?.[1];
+    if (semver) erBySemver.set(semver, v);
+  }
+
+  const events: DeploymentEvent[] = ecomVersions.map((v) => {
     const semver = v.name.match(/(\d+\.\d+\.\d+)/)?.[1] ?? v.name;
+    const erV = erBySemver.get(semver);
     return {
       version: semver,
       ecomVersion: v.name,
-      erVersion: "",
+      erVersion: erV?.name ?? "",
       targetEnvironment: "production",
       scheduledDate: v.releaseDate ?? null,
       status: "planning",
       checklist: defaultChecklist(),
       relatedTickets: [],
       url: base ? `${base}/projects/${v.projectKey}/versions/${v.id}` : undefined,
+      erUrl: erV && base ? `${base}/projects/${erV.projectKey}/versions/${erV.id}` : undefined,
     };
   });
 
@@ -269,6 +337,16 @@ function deriveDeploymentEvents(
   });
 
   return events;
+}
+
+function defaultRCChecklist() {
+  return [
+    { id: "rc-1", label: "All PRs merged to main", checked: false, category: "pre-merge" as const },
+    { id: "rc-2", label: "QA sign-off received", checked: false, category: "pre-merge" as const },
+    { id: "rc-3", label: "Create release PR: main → staging", checked: false, category: "merge" as const },
+    { id: "rc-4", label: "Merge staging PR", checked: false, category: "merge" as const },
+    { id: "rc-5", label: "Smoke test staging environment", checked: false, category: "verify" as const },
+  ];
 }
 
 function defaultChecklist() {

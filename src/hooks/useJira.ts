@@ -6,6 +6,7 @@ import type {
   JiraFixVersion,
   JiraBoardItem,
   RaidItem,
+  DeploymentDependency,
 } from "../types";
 import * as jira from "../services/jira";
 
@@ -74,6 +75,18 @@ export function useTicketsByKeys(config: AppConfig, keys: string[]) {
     queryKey: ["jira", "ticketsByKeys", keys.slice().sort().join(",")],
     queryFn: () => jira.fetchTicketsByKeys(config, keys),
     enabled: !!config.jira.apiToken && keys.length > 0,
+  });
+}
+
+export function useVersionDependencies(
+  config: AppConfig,
+  versionName: string,
+  projectKey: string
+) {
+  return useQuery<DeploymentDependency[]>({
+    queryKey: ["jira", "versionDependencies", versionName],
+    queryFn: () => jira.fetchVersionDependencies(config, versionName, projectKey),
+    enabled: !!config.jira.apiToken && !!versionName && !!projectKey,
   });
 }
 

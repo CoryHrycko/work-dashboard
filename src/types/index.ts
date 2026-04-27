@@ -101,6 +101,15 @@ export interface CalendarEvent {
 
 // === Deployment Types ===
 
+export interface DeploymentDependency {
+  versionName: string;
+  projectKey: string;
+  openIssues: number;
+  totalIssues: number;
+  /** Derived from issue statuses in that version. */
+  readiness: "ready" | "in-progress" | "not-started";
+}
+
 export interface DeploymentEvent {
   version: string;
   ecomVersion: string;
@@ -111,6 +120,7 @@ export interface DeploymentEvent {
   checklist: DeploymentChecklistItem[];
   relatedTickets: JiraTicket[];
   url?: string;
+  erUrl?: string;
 }
 
 export interface DeploymentChecklistItem {

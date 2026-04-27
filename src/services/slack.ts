@@ -411,6 +411,72 @@ export async function fetchWaitingOnYou(
 }
 
 // ---------------------------------------------------------------------------
+// Posting
+// ---------------------------------------------------------------------------
+
+/**
+ * Post a message to a Slack channel as the authenticated user.
+ * Uses the user token (xoxp-) so the message appears as Vinnie Dauer.
+ */
+export async function postSlackMessage(
+  config: AppConfig,
+  channelId: string,
+  text: string
+): Promise<void> {
+  const token = config.slack.userToken || config.slack.token;
+  if (!token || !channelId) throw new Error("Slack token or channel not configured");
+
+  const resp = await fetch(`${SLACK_API}/chat.postMessage`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json; charset=utf-8",
+    },
+    body: JSON.stringify({ channel: channelId, text, as_user: true }),
+  });
+
+  if (!resp.ok) throw new Error(`Slack postMessage HTTP ${resp.status}`);
+  const data = await resp.json();
+  if (!data.ok) throw new Error(`Slack API error: ${data.error ?? "unknown"}`);
+}
+
+/**
+ * Fetch all workspace members and return a map of lowercase display name →
+ * Slack user ID. Used to build `<@USERID>` mention strings.
+ */
+export async function fetchWorkspaceMembers(
+  config: AppConfig
+): Promise<Map<string, string>> {
+  const token = config.slack.userToken || config.slack.token;
+  if (!token) return new Map();
+  try {
+    const resp = await fetch(`${SLACK_API}/users.list`, {
+      method: "GET",
+      headers: authHeaders(token),
+    });
+    if (!resp.ok) return new Map();
+    const data = await resp.json();
+    if (!data.ok) return new Map();
+
+    const result = new Map<string, string>();
+    for (const m of data.members ?? []) {
+      const display: string = (
+        m.profile?.display_name || m.real_name || m.name || ""
+      ).toLowerCase();
+      const real: string = (m.real_name || "").toLowerCase();
+      if (display) result.set(display, m.id);
+      if (real && real !== display) result.set(real, m.id);
+      const pretty = m.profile?.display_name || m.real_name || m.name || m.id;
+      userNameCache.set(m.id, pretty);
+    }
+    return result;
+  } catch (err) {
+    console.error("fetchWorkspaceMembers failed:", err);
+    return new Map();
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Internal helpers (exported for use by other modules)
 // ---------------------------------------------------------------------------
 

@@ -211,8 +211,12 @@ function compute(
   }
 
   // ── Steps 6 & 7: EA / ER board tickets ──────────────────────────────────────
-  const ecomNotDone = myTickets.filter((t) => t.projectKey === ecomKey);
-  const erNotDone = myTickets.filter((t) => t.projectKey === erKey);
+  const waitingStatuses = new Set(["ready for review", "in code review"]);
+  const actionableTickets = myTickets.filter(
+    (t) => !waitingStatuses.has(t.status.toLowerCase())
+  );
+  const ecomNotDone = actionableTickets.filter((t) => t.projectKey === ecomKey);
+  const erNotDone = actionableTickets.filter((t) => t.projectKey === erKey);
 
   if (ecomNotDone.length > 0 || erNotDone.length > 0) {
     // Step 7: Only one board has open tickets

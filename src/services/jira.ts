@@ -6,6 +6,7 @@ import type {
   JiraFixVersion,
   JiraBoardItem,
   RaidItem,
+  DeploymentDependency,
 } from "../types";
 
 // ---------------------------------------------------------------------------
@@ -233,6 +234,101 @@ export async function fetchTicketsByKeys(
   const fields = rvFieldId ? [...ISSUE_FIELDS, rvFieldId] : ISSUE_FIELDS;
   const jql = `key in (${keys.map((k) => `"${k}"`).join(",")})`;
   return searchIssues(config.jira, jql, fields, keys.length, rvFieldId);
+}
+
+/**
+ * Find versions that the given fix version depends on, by inspecting "is
+ * blocked by" / "depends on" issue links across all issues in that version.
+ * Returns one entry per dependency version, with a readiness status derived
+ * from the ratio of done issues in that version.
+ */
+export async function fetchVersionDependencies(
+  config: AppConfig,
+  versionName: string,
+  projectKey: string
+): Promise<DeploymentDependency[]> {
+  try {
+    const base = baseUrl(config.jira);
+    const searchUrl = `${base}/rest/api/3/search/jql`;
+
+    // Step 1: fetch all issues in this version with their issue links
+    const step1Body = JSON.stringify({
+      jql: `fixVersion = "${versionName}" AND project = "${projectKey}"`,
+      maxResults: 200,
+      fields: ["issuelinks"],
+    });
+    const step1Resp = await fetch(searchUrl, {
+      method: "POST",
+      headers: authHeaders(config.jira),
+      body: step1Body,
+    });
+    if (!step1Resp.ok) return [];
+
+    const step1Data = await step1Resp.json();
+    const issues: any[] = step1Data.issues ?? [];
+
+    // Step 2: collect blocking issue keys
+    const blockingKeys = new Set<string>();
+    for (const issue of issues) {
+      for (const link of (issue.fields?.issuelinks ?? [])) {
+        const inward: string = link.type?.inward?.toLowerCase() ?? "";
+        const typeName: string = link.type?.name?.toLowerCase() ?? "";
+        if (
+          (inward.includes("block") || typeName.includes("depend")) &&
+          link.inwardIssue?.key
+        ) {
+          blockingKeys.add(link.inwardIssue.key);
+        }
+      }
+    }
+    if (blockingKeys.size === 0) return [];
+
+    // Step 3: fetch those blocking issues to find their fix versions + status
+    const step2Body = JSON.stringify({
+      jql: `key in (${[...blockingKeys].map((k) => `"${k}"`).join(",")})`,
+      maxResults: blockingKeys.size,
+      fields: ["fixVersions", "status", "project"],
+    });
+    const step2Resp = await fetch(searchUrl, {
+      method: "POST",
+      headers: authHeaders(config.jira),
+      body: step2Body,
+    });
+    if (!step2Resp.ok) return [];
+
+    const step2Data = await step2Resp.json();
+
+    // Step 4: group by fix version
+    const groups = new Map<string, { projectKey: string; total: number; done: number }>();
+    for (const issue of (step2Data.issues ?? [])) {
+      const isDone = issue.fields?.status?.statusCategory?.key === "done";
+      const pk: string = issue.fields?.project?.key ?? "";
+      const versions: any[] = issue.fields?.fixVersions ?? [];
+      const targets = versions.length > 0
+        ? versions.filter((v: any) => v.name !== versionName)
+        : [{ name: "(no fix version)", id: "_none" }];
+      for (const v of targets) {
+        const existing = groups.get(v.name) ?? { projectKey: pk, total: 0, done: 0 };
+        existing.total++;
+        if (isDone) existing.done++;
+        groups.set(v.name, existing);
+      }
+    }
+
+    return [...groups.entries()].map(([name, g]): DeploymentDependency => ({
+      versionName: name,
+      projectKey: g.projectKey,
+      openIssues: g.total - g.done,
+      totalIssues: g.total,
+      readiness:
+        g.done === g.total ? "ready"
+        : g.done > 0 ? "in-progress"
+        : "not-started",
+    }));
+  } catch (err) {
+    console.error("fetchVersionDependencies failed:", err);
+    return [];
+  }
 }
 
 /**
