@@ -5,10 +5,13 @@ import { useTodos } from "../../hooks/useTodos";
 
 interface MyWorkProps {
   tickets: JiraTicket[];
+  ecrpTickets: JiraTicket[];
   pullRequests: PullRequest[];
   loadingTickets: boolean;
+  loadingEcrpTickets: boolean;
   loadingPRs: boolean;
   errorTickets: string | null;
+  errorEcrpTickets: string | null;
   errorPRs: string | null;
 }
 
