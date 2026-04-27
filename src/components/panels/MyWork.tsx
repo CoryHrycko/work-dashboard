@@ -279,24 +279,29 @@ function TodoSection() {
 
 export default function MyWork({
   tickets,
+  ecrpTickets,
   pullRequests,
   loadingTickets,
+  loadingEcrpTickets,
   loadingPRs,
   errorTickets,
+  errorEcrpTickets,
   errorPRs,
 }: MyWorkProps) {
-  const isLoading = loadingTickets || loadingPRs;
-  const combinedError = [errorTickets, errorPRs].filter(Boolean).join("; ");
+  const isLoading = loadingTickets || loadingEcrpTickets || loadingPRs;
+  const combinedError = [errorTickets, errorEcrpTickets, errorPRs].filter(Boolean).join("; ");
+
+  const allTickets = useMemo(() => [...tickets, ...ecrpTickets], [tickets, ecrpTickets]);
 
   const ticketsByProject = useMemo(() => {
     const groups: Record<string, JiraTicket[]> = {};
-    for (const t of tickets) {
+    for (const t of allTickets) {
       const key = t.project || t.projectKey;
       if (!groups[key]) groups[key] = [];
       groups[key].push(t);
     }
     return groups;
-  }, [tickets]);
+  }, [allTickets]);
 
   return (
     <PanelCard
@@ -307,7 +312,7 @@ export default function MyWork({
     >
       {/* My Tickets */}
       <SectionHeader label="My Tickets" />
-      {tickets.length === 0 && !loadingTickets && (
+      {allTickets.length === 0 && !loadingTickets && !loadingEcrpTickets && (
         <p className="text-xs text-gray-400 italic">No tickets assigned</p>
       )}
       {Object.entries(ticketsByProject).map(([project, items]) => (
