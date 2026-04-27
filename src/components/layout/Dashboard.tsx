@@ -192,7 +192,7 @@ export default function Dashboard() {
           {/* Left column */}
           <Panel defaultSize={50} minSize={25}>
             <PanelGroup orientation="vertical" className="h-full">
-              <Panel defaultSize={34} minSize={15} className="min-h-0">
+              <Panel defaultSize={55} minSize={15} className="min-h-0">
                 <div className="h-full pb-2 pr-2">
                   <MyWork
                     tickets={myTickets.data ?? []}
@@ -210,7 +210,7 @@ export default function Dashboard() {
               <PanelResizeHandle className="h-1.5 flex items-center justify-center group pr-2">
                 <div className="w-8 h-0.5 rounded-full bg-gray-700 group-hover:bg-gray-500 group-data-[resize-handle-active]:bg-blue-500 transition-colors" />
               </PanelResizeHandle>
-              <Panel defaultSize={22} minSize={15} className="min-h-0">
+              <Panel defaultSize={45} minSize={15} className="min-h-0">
                 <div className="h-full py-2 pr-2">
                   <MyMeetings
                     events={todayEvents.data ?? []}
@@ -220,11 +220,40 @@ export default function Dashboard() {
                   />
                 </div>
               </Panel>
-              <PanelResizeHandle className="h-1.5 flex items-center justify-center group pr-2">
+            </PanelGroup>
+          </Panel>
+
+          {/* Vertical divider */}
+          <PanelResizeHandle className="w-1.5 flex items-center justify-center group">
+            <div className="h-8 w-0.5 rounded-full bg-gray-700 group-hover:bg-gray-500 group-data-[resize-handle-active]:bg-blue-500 transition-colors" />
+          </PanelResizeHandle>
+
+          {/* Right column */}
+          <Panel defaultSize={50} minSize={25}>
+            <PanelGroup orientation="vertical" className="h-full">
+              <Panel defaultSize={60} minSize={20} className="min-h-0">
+                <div className="h-full pb-2 pl-2">
+                  <TeamPulse
+                    reviewPRs={filteredTeamPRs}
+                    bugs={teamBugs.data ?? []}
+                    waitingOnYou={waitingOnYou.data ?? []}
+                    situationsToMonitor={situationsToMonitor.data ?? []}
+                    loadingPRs={teamPRs.isLoading}
+                    loadingBugs={teamBugs.isLoading}
+                    loadingSlack={waitingOnYou.isLoading}
+                    loadingSituations={situationsToMonitor.isLoading}
+                    errorPRs={errorMsg(teamPRs.error)}
+                    errorBugs={errorMsg(teamBugs.error)}
+                    errorSlack={errorMsg(waitingOnYou.error)}
+                    errorSituations={errorMsg(situationsToMonitor.error)}
+                  />
+                </div>
+              </Panel>
+              <PanelResizeHandle className="h-1.5 flex items-center justify-center group pl-2">
                 <div className="w-8 h-0.5 rounded-full bg-gray-700 group-hover:bg-gray-500 group-data-[resize-handle-active]:bg-blue-500 transition-colors" />
               </PanelResizeHandle>
-              <Panel defaultSize={44} minSize={15} className="min-h-0">
-                <div className="h-full pt-2 pr-2">
+              <Panel defaultSize={40} minSize={15} className="min-h-0">
+                <div className="h-full pt-2 pl-2">
                   <DeploymentTracker
                     fixVersions={fixVersions.data ?? []}
                     deployments={deploymentEvents}
@@ -246,31 +275,6 @@ export default function Dashboard() {
                 </div>
               </Panel>
             </PanelGroup>
-          </Panel>
-
-          {/* Vertical divider */}
-          <PanelResizeHandle className="w-1.5 flex items-center justify-center group">
-            <div className="h-8 w-0.5 rounded-full bg-gray-700 group-hover:bg-gray-500 group-data-[resize-handle-active]:bg-blue-500 transition-colors" />
-          </PanelResizeHandle>
-
-          {/* Right column */}
-          <Panel defaultSize={50} minSize={25}>
-            <div className="h-full pl-2">
-              <TeamPulse
-                reviewPRs={filteredTeamPRs}
-                bugs={teamBugs.data ?? []}
-                waitingOnYou={waitingOnYou.data ?? []}
-                situationsToMonitor={situationsToMonitor.data ?? []}
-                loadingPRs={teamPRs.isLoading}
-                loadingBugs={teamBugs.isLoading}
-                loadingSlack={waitingOnYou.isLoading}
-                loadingSituations={situationsToMonitor.isLoading}
-                errorPRs={errorMsg(teamPRs.error)}
-                errorBugs={errorMsg(teamBugs.error)}
-                errorSlack={errorMsg(waitingOnYou.error)}
-                errorSituations={errorMsg(situationsToMonitor.error)}
-              />
-            </div>
           </Panel>
 
         </PanelGroup>
