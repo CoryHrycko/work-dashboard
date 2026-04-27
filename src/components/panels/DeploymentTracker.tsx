@@ -442,14 +442,6 @@ export default function DeploymentTracker({
       <SectionHeader label="Pipeline" />
       <PipelineVisualization deployments={deployments} branchVersions={branchVersions} />
 
-      {/* Release Candidate */}
-      {rcDeployment && (
-        <>
-          <div className="mt-3" />
-          <ReleaseCandidateCard deployment={rcDeployment} />
-        </>
-      )}
-
       {/* Next Deployment */}
       {nextDeployment && (
         <>
@@ -463,6 +455,14 @@ export default function DeploymentTracker({
             showAnnouncementButton={showAnnouncementButton}
             onOpenAnnouncement={onOpenAnnouncement}
           />
+        </>
+      )}
+
+      {/* Release Candidate */}
+      {rcDeployment && (
+        <>
+          <div className="mt-3" />
+          <ReleaseCandidateCard deployment={rcDeployment} />
         </>
       )}
 
