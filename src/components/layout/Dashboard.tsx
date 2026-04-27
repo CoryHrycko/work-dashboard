@@ -43,6 +43,7 @@ export default function Dashboard() {
 
   // My Work
   const myTickets = useMyTickets(config);
+  const ecrpQueueTickets = useEcrpQueueTickets(config);
   const myPRs = useMyPullRequests(config);
   const todayEvents = useTodayEvents(config);
   const nextDayEvents = useNextBusinessDayEvents(config);
