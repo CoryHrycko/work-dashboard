@@ -321,7 +321,22 @@ export default function MyWork({
       {/* My Tickets */}
       <SectionHeader label="My Tickets" />
       {allTickets.length === 0 && !loadingTickets && !loadingEcrpTickets && (
-        <p className="text-xs text-gray-400 italic">No tickets assigned</p>
+        <p className="text-xs text-gray-400 italic">
+          You have no open tickets.{" "}
+          {ecomSprintUrl && (
+            <a href={ecomSprintUrl} target="_blank" rel="noopener noreferrer"
+              className="text-blue-400 hover:text-blue-300 underline transition-colors">
+              EA sprint
+            </a>
+          )}
+          {ecomSprintUrl && erSprintUrl && <span> · </span>}
+          {erSprintUrl && (
+            <a href={erSprintUrl} target="_blank" rel="noopener noreferrer"
+              className="text-blue-400 hover:text-blue-300 underline transition-colors">
+              ER sprint
+            </a>
+          )}
+        </p>
       )}
       {Object.entries(ticketsByProject).map(([project, items]) => (
         <div key={project} className="mb-3">
