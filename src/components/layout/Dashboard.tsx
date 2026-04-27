@@ -9,6 +9,7 @@ import {
   useTeamBugs,
   useFixVersions,
   useReplatformBoard,
+  useEcrpQueueTickets,
   useTicketsByKeys,
   useVersionDependencies,
 } from "../../hooks/useJira";
