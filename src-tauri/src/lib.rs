@@ -33,30 +33,44 @@ async fn get_calendar_events(
     let names = calendar_names.unwrap_or_default();
 
     if let Some(path) = helper_path {
-        tauri::async_runtime::spawn_blocking(move || {
+        let names_clone = names.clone();
+        let binary_result = tauri::async_runtime::spawn_blocking(move || {
             let output = Command::new(&path)
                 .arg(offset.to_string())
-                .arg(&names)
+                .arg(&names_clone)
                 .output()
                 .map_err(|e| format!("Failed to run calendar helper: {}", e))?;
 
             if !output.status.success() {
                 let stderr = String::from_utf8_lossy(&output.stderr);
-                return Err(format!("Calendar helper error: {}", stderr));
+                let stderr_trimmed = stderr.trim();
+                if stderr_trimmed.is_empty() {
+                    // Process was killed by TCC (missing entitlement / permission denied) —
+                    // SIGKILL produces no stderr output.  Signal caller to fall back to AppleScript.
+                    return Err("__tcc_denied__".to_string());
+                }
+                return Err(format!("Calendar helper error: {}", stderr_trimmed));
             }
 
             parse_calendar_output(&String::from_utf8_lossy(&output.stdout))
         })
         .await
-        .map_err(|e| e.to_string())?
-    } else {
-        // AppleScript fallback (activates Calendar.app, but always available)
-        tauri::async_runtime::spawn_blocking(move || {
-            run_calendar_applescript(offset, &names)
-        })
-        .await
-        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())?;
+
+        match binary_result {
+            Ok(events) => return Ok(events),
+            // Fall through to AppleScript — it may prompt for Calendar permission
+            Err(ref e) if e == "__tcc_denied__" => {}
+            Err(e) => return Err(e),
+        }
     }
+
+    // AppleScript fallback — used when binary is absent or killed by TCC
+    tauri::async_runtime::spawn_blocking(move || {
+        run_calendar_applescript(offset, &names)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 fn parse_calendar_output(stdout: &str) -> Result<Vec<CalendarEvent>, String> {
@@ -226,6 +240,25 @@ fn extract_meeting_url(location: Option<&str>, description: &str) -> Option<Stri
     None
 }
 
+#[tauri::command]
+fn run_script(script_path: String, working_dir: String) -> Result<String, String> {
+    let output = Command::new("bash")
+        .arg(&script_path)
+        .current_dir(&working_dir)
+        .output()
+        .map_err(|e| format!("Failed to spawn script: {}", e))?;
+
+    let stdout = String::from_utf8_lossy(&output.stdout).to_string();
+    let stderr = String::from_utf8_lossy(&output.stderr).to_string();
+    let combined = format!("{}{}", stdout, stderr);
+
+    if output.status.success() {
+        Ok(combined)
+    } else {
+        Err(format!("Script failed (exit {}): {}", output.status.code().unwrap_or(-1), combined))
+    }
+}
+
 /// Opens a URL in the default system browser using macOS `open`.
 /// Used as a reliable fallback when the shell plugin's open() is unavailable.
 #[tauri::command]
@@ -324,6 +357,48 @@ Content-Length: {}\r\nConnection: close\r\n\r\n{}",
 }
 
 #[tauri::command]
+fn read_all_agent_statuses() -> Result<String, String> {
+    let home = std::env::var("HOME").map_err(|e| e.to_string())?;
+    let dir = std::path::Path::new(&home).join(".claude").join("agent-status");
+    let mut map = std::collections::HashMap::<String, serde_json::Value>::new();
+    if !dir.exists() {
+        return serde_json::to_string(&map).map_err(|e| e.to_string());
+    }
+    let entries = std::fs::read_dir(&dir).map_err(|e| e.to_string())?;
+    for entry in entries {
+        let entry = match entry { Ok(e) => e, Err(_) => continue };
+        let path = entry.path();
+        if path.extension().and_then(|s| s.to_str()) != Some("json") { continue; }
+        let stem = match path.file_stem().and_then(|s| s.to_str()) {
+            Some(s) => s.to_string(),
+            None => continue,
+        };
+        let content = match std::fs::read_to_string(&path) { Ok(c) => c, Err(_) => continue };
+        let value: serde_json::Value = serde_json::from_str(&content).unwrap_or_else(|_| {
+            serde_json::json!({ "status": "Ready To Rock", "activeTasks": [], "history": [] })
+        });
+        map.insert(stem, value);
+    }
+    serde_json::to_string(&map).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn write_agent_status(name: String, data: String) -> Result<(), String> {
+    let home = std::env::var("HOME").map_err(|e| e.to_string())?;
+    let dir = std::path::Path::new(&home).join(".claude").join("agent-status");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let path = dir.join(format!("{}.json", name));
+    std::fs::write(&path, &data).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn read_roster_markdown() -> Result<String, String> {
+    let home = std::env::var("HOME").map_err(|e| e.to_string())?;
+    let path = std::path::Path::new(&home).join(".claude").join("manager-roster.md");
+    std::fs::read_to_string(&path).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 fn save_config_to_disk(app: tauri::AppHandle, config: serde_json::Value) -> Result<(), String> {
     let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
@@ -376,7 +451,8 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_store::Builder::default().build())
-        .invoke_handler(tauri::generate_handler![get_calendar_events, get_calendar_names, start_oauth_server, open_url, save_config_to_disk, load_config_from_disk])
+        .plugin(tauri_plugin_fs::init())
+        .invoke_handler(tauri::generate_handler![get_calendar_events, get_calendar_names, start_oauth_server, open_url, run_script, save_config_to_disk, load_config_from_disk, read_roster_markdown, read_all_agent_statuses, write_agent_status])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

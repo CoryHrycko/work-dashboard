@@ -1,6 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/nicosResworx/tauri/refs/heads/dev/.schema/config.schema.json",
-  "productName": "Work Dashboard",
+  "productName": "Mission Control",
   "version": "0.1.0",
   "identifier": "com.work-dashboard.desktop",
   "build": {
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "Work Dashboard",
+        "title": "Mission Control",
         "width": 1400,
         "height": 900,
         "minWidth": 1000,
@@ -24,6 +24,11 @@
     }
   },
   "bundle": {
+    "macOS": {
+      "infoPlist": {
+        "NSCalendarsUsageDescription": "Mission Control displays your calendar events in the Missions panel."
+      }
+    },
     "resources": ["resources/calendar_helper"],
     "icon": [
       "icons/icon.icns",
