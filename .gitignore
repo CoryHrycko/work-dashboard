@@ -4,3 +4,9 @@ src-tauri/target/
 src-tauri/resources/calendar_helper
 *.log
 .DS_Store
+
+# Secrets hardening
+*.env
+.env*
+*secrets*
+*credentials*
