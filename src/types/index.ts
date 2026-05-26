@@ -1,5 +1,38 @@
 // === Jira Types ===
 
+export interface JiraSprint {
+  id: number;
+  name: string;
+  state: 'active' | 'closed' | 'future';
+  boardId?: number;
+  startDate?: string;
+  endDate?: string;
+}
+
+/** One sprint entry from `GET /rest/agile/1.0/board/{boardId}/sprint`. */
+export interface JiraSprintItem {
+  id: number;
+  name: string;
+  state: 'active' | 'closed' | 'future';
+  startDate?: string;
+  endDate?: string;
+  originBoardId: number;
+}
+
+/** Shape of the Agile API paginated sprint list response. */
+export interface JiraActiveSprintResponse {
+  maxResults: number;
+  startAt: number;
+  isLast: boolean;
+  values: JiraSprintItem[];
+}
+
+export interface JiraTransition {
+  id: string;
+  name: string;
+  to: { name: string; statusCategory: { key: string } };
+}
+
 export interface JiraTicket {
   key: string;
   summary: string;
@@ -14,6 +47,8 @@ export interface JiraTicket {
   url: string;
   storyPoints: number | null;
   reviewers: string[];
+  sprint?: JiraSprint | null;
+  epic?: { key: string; name: string } | null;
 }
 
 export interface JiraComment {
@@ -23,6 +58,16 @@ export interface JiraComment {
   created: string;
   issueKey: string;
   issueSummary: string;
+}
+
+export interface MentionComment {
+  id: string;
+  author: string;
+  body: string;
+  created: string;
+  issueKey: string;
+  issueSummary: string;
+  issueUrl: string;
 }
 
 export interface JiraFixVersion {
@@ -46,6 +91,37 @@ export interface JiraBoardItem {
   url: string;
 }
 
+export interface JiraEpic {
+  key: string;
+  summary: string;
+  status: string;
+  statusCategory: "new" | "indeterminate" | "done";
+  priority: string;
+  projectKey: string;
+  projectName: string;
+  dueDate: string | null;
+  startDate: string | null;
+  url: string;
+}
+
+export interface JiraRoadmapIssue {
+  id: string;
+  key: string;
+  fields: {
+    summary: string;
+    status: { name: string; statusCategory: { colorName: string } };
+    issuetype: { name: string; iconUrl: string };
+    project: { key: string; name: string };
+    duedate: string | null;
+    customfield_10015: string | null; // baseline start
+    customfield_10022: string | null; // target start
+    customfield_10023: string | null; // target end
+    customfield_10017: string | null; // color
+    customfield_10019: string | null; // rank
+    parent?: { key: string; fields: { summary: string } } | null;
+  };
+}
+
 // === GitHub Types ===
 
 export interface PullRequest {
@@ -60,9 +136,16 @@ export interface PullRequest {
   isDraft: boolean;
   reviewDecision: string | null;
   reviews: PullRequestReview[];
+  requestedReviewers: string[];
   checksStatus: "pending" | "success" | "failure" | null;
   headRef: string;
   baseRef: string;
+  headSha: string;
+  ciStatus?: "pass" | "fail" | "pending" | "none";
+  approvalCount?: number;
+  labels: string[];
+  merged: boolean;
+  mergedAt: string | null;
 }
 
 export interface PullRequestReview {
@@ -82,6 +165,20 @@ export interface SlackMessage {
   channelName: string;
   threadTs?: string;
   replyCount?: number;
+  url?: string;
+}
+
+export interface SlackDMChannel {
+  id: string;
+  user: string;        // the other person's Slack user ID
+  is_im: boolean;
+  priority: number;
+  userName?: string;   // resolved display name, enriched in hook
+}
+
+export interface DMConversation {
+  channel: SlackDMChannel;
+  messages: SlackMessage[];
 }
 
 // === Calendar Types ===
@@ -112,15 +209,15 @@ export interface DeploymentDependency {
 
 export interface DeploymentEvent {
   version: string;
-  ecomVersion: string;
-  erVersion: string;
+  hooplaVersion: string;
+  aiipVersion: string;
   targetEnvironment: "staging" | "production";
   scheduledDate: string | null;
   status: "planning" | "ready" | "in-progress" | "deployed";
   checklist: DeploymentChecklistItem[];
   relatedTickets: JiraTicket[];
   url?: string;
-  erUrl?: string;
+  aiipUrl?: string;
 }
 
 export interface DeploymentChecklistItem {
@@ -142,6 +239,61 @@ export interface RaidItem {
   url: string;
 }
 
+// === Team Board Types ===
+
+export interface TeamBoardMemberError {
+  member: string;
+  reason: unknown;
+}
+
+export interface TeamBoardResult {
+  board: Map<string, JiraTicket[]>;
+  errors: TeamBoardMemberError[];
+}
+
+// === Agent Status Types ===
+
+export interface AgentTaskHistory {
+  task: string
+  completedAt: string // ISO string
+}
+
+export interface AgentStatus {
+  status: 'Ready To Rock' | 'Summoned'
+  activeTasks: string[]
+  history: AgentTaskHistory[]
+}
+
+export type AgentStatusMap = Record<string, AgentStatus>
+
+// === Mentions Types ===
+
+export interface JiraIssue {
+  key: string;
+  fields: {
+    summary: string;
+    status: { name: string };
+    assignee: { displayName: string } | null;
+    priority: { name: string };
+    updated: string;
+    issuetype: { name: string };
+    project: { key: string; name: string };
+  };
+}
+
+export interface MentionItem {
+  id: string
+  source: 'jira' | 'slack'
+  type: 'mention' | 'comment' | 'dm' | 'thread' | 'watched'
+  subject: string        // ticket summary or DM partner name
+  snippet: string        // first 100 chars of content
+  author: string
+  timestamp: string      // ISO for Jira, unix ts string for Slack
+  read: boolean
+  url?: string           // deep link
+  raw: MentionComment | JiraComment | SlackMessage | DMConversation | JiraIssue
+}
+
 // === Config Types ===
 
 export interface AppConfig {
@@ -149,9 +301,12 @@ export interface AppConfig {
     baseUrl: string;
     email: string;
     apiToken: string;
-    ecomProjectKey: string;
-    erProjectKey: string;
-    replatformProjectKey: string;
+    atlassianAccountId: string;
+    hooplaProjectKey: string;
+    aiipProjectKey: string;
+    hooplaBoardId: string;
+    hooplaMaintenanceBoardId: string;
+    aiipBoardId: string;
     raidBoardId: string;
     deploymentVersionPrefix: string;
   };
@@ -167,7 +322,7 @@ export interface AppConfig {
     clientSecret: string;
     token: string;
     teamName: string;
-    ecomChannelId: string;
+    hooplaChannelId: string;
     deployChannelId: string;
     codeReviewChannelId: string;
     userToken: string;
@@ -190,11 +345,14 @@ export const DEFAULT_CONFIG: AppConfig = {
     baseUrl: "",
     email: "",
     apiToken: "",
-    ecomProjectKey: "",
-    erProjectKey: "",
-    replatformProjectKey: "",
+    atlassianAccountId: "",
+    hooplaProjectKey: "",
+    aiipProjectKey: "",
+    hooplaBoardId: "",
+    hooplaMaintenanceBoardId: "",
+    aiipBoardId: "",
     raidBoardId: "",
-    deploymentVersionPrefix: "eCom",
+    deploymentVersionPrefix: "Hoopla",
   },
   github: {
     clientId: "",
@@ -208,7 +366,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     clientSecret: "",
     token: "",
     teamName: "",
-    ecomChannelId: "",
+    hooplaChannelId: "",
     deployChannelId: "",
     codeReviewChannelId: "",
     userToken: "",
@@ -225,3 +383,16 @@ export const DEFAULT_CONFIG: AppConfig = {
     calendarNames: "",
   },
 };
+
+// === Filter Types ===
+
+export type PRState = "open" | "closed" | "merged";
+
+export interface PRFilterState {
+  search: string;
+  states: PRState[];
+  authors: string[];
+  labels: string[];
+  dateFrom: string | null;  // ISO date string
+  dateTo: string | null;    // ISO date string
+}
